@@ -21,8 +21,8 @@ Open the release zip. Inside it you will find:
 
 | Item | What it is |
 |---|---|
-| `VoiceForge-1.1.0-windows-x64.zip` | **Main package** — portable app with its own Python runtime. Unzip and double-click `VoiceForge.bat`. No installation needed. |
-| `VoiceForge-Setup-1.1.0.exe` | **Installer** — fully offline. It contains the same package, copies it to a folder you choose, creates Desktop and Start Menu shortcuts, records your library folder and adds an uninstaller. |
+| `VoiceForge-1.2.0-windows-x64.zip` | **Main package** — portable app with its own Python runtime. Unzip and double-click `VoiceForge.bat`. No installation needed. |
+| `VoiceForge-Setup-1.2.0.exe` | **Installer** — fully offline. It contains the same package, copies it to a folder you choose, creates Desktop and Start Menu shortcuts, records your library folder and adds an uninstaller. |
 | `README.md` | This file. |
 | `LICENSE` | MIT licence and source/voice notices. |
 | `THIRD_PARTY_NOTICES.md` | Licences for the libraries bundled in the package. |
@@ -92,8 +92,9 @@ The digest must match the one in the release notes and in the release's
 - **History & Undo** — every change is a snapshot. Undo one step, undo
   everything, jump to any snapshot, or revert a single parameter without
   disturbing the rest.
-- **Advanced voice lab** — 18 continuous effects and nine one-click presets for
-  echo, bass, width, robot, cathedral, tape and more.
+- **Quick + Advanced voice lab** - 26 continuous sound-design controls and 18 one-click presets for presence, air, warmth, growl, de-ess, gate, hiss, reverb size, echo, bass, width, robot, tape and more. The everyday knobs sit directly on the Speak tab as Quick voice lab; the full workshop has four tabs and a Surprise me randomizer.
+- **Saved presets & voice duplicate** - save the current voice as a named preset in History & Undo, and duplicate any voice profile (settings plus reference recording) for safe variations.
+- **Multilingual voice catalogue** - curated accents and languages (French, Spanish, German, Italian, Portuguese, Japanese, Korean, Mandarin, Russian, Dutch, Polish, Hindi) with a language filter in the picker.
 - **Downloads** — MP3 (default), WAV, FLAC or OGG, saved to a folder you can
   choose in Settings.
 - **Five dark themes** — Midnight, Obsidian, Forest, Plum and Ember, applied
@@ -133,7 +134,7 @@ The **Speak** tab has four groups:
 | Voice | Your library profile, the Microsoft Edge voice (a type box with autocomplete), and the active engine. |
 | Delivery | Rate, pitch and volume sliders. |
 | Effects | A named character chain plus **Advanced voice lab**. |
-| Listen | **Quick preview**, which speaks a short sentence-aware excerpt with the current settings and autoplays it. Nothing is written to downloads. |
+| Listen | **Quick preview**, which speaks a short sentence-aware excerpt (or selected Script text) with the current settings and autoplays it. Nothing is written to downloads. |
 | Download | Output format, file name and the **Generate** button. |
 
 The default Edge voice is the current multilingual male voice,
@@ -234,20 +235,30 @@ Collective (WIC), owner AnonCatalyst and `https://wintergate.org`, plus a
 to the launcher window; from the native app it starts the launcher and closes
 the current window after confirming any unsaved script.
 
-### Advanced voice lab
+### Quick + Advanced voice lab
 
-Open it from the Effects group. Every value is a normal setting: it is saved in
-profiles, included in undo, and honoured by the CLI and renderer.
+The **Quick voice lab** box on Speak puts Bass, Treble, Presence, Air, Warmth,
+Punch, De-ess and Reverb one slider away, plus a preset picker and Reset.
+**Advanced voice lab…** opens the full 26-control workshop:
 
 | Tab | Controls |
 |---|---|
-| Tone & width | Bass, treble, punch (compression), stereo width |
-| Space & echo | Echo delay, feedback and mix; reverb; chorus |
-| Character | Drive, ring modulation and rate, tremolo and rate, vibrato and rate, flutter, bit-crush |
+| Tone & EQ | Bass, treble, presence bell (3.5 kHz), air shelf (8 kHz), punch (compression), stereo width |
+| Space & echo | Echo delay/feedback/mix, reverb amount, reverb room size (booth to cathedral), chorus |
+| Character | Tube warmth, drive/saturation, growl/throat grit, ring modulation + rate, tremolo + rate, vibrato + rate, tape flutter, bit-crush |
+| Cleanup & noise | Noise gate, dynamic de-esser, tape/room hiss bed |
 
-Nine presets: **Bass boost**, **Deep cinema**, **Cathedral echo**, **Robot**,
-**Haunted**, **Wide stage**, **Alien signal**, **Worn tape**, **Ghost whisper**.
-You can apply a preset, tweak individual knobs, and preview before committing.
+Every value is a normal setting: it is saved in profiles, included in undo and
+honoured by the CLI, web UI and renderer. Stereo width above 100% now widens
+mono Edge renders as well using a subtle decorrelated side signal. Hover any
+control for a plain explanation; **Surprise me** creates a safe random
+combination inside musical ranges.
+
+**18 presets:** Bass boost, Podcast clarity, Crisp narrator, Deep cinema,
+Tube radio, Cathedral echo, Cinema hall, Robot, Haunted, Ghost whisper,
+Close whisper, Growling beast, Alien signal, Worn tape, Lo-fi cassette,
+Radio drama, Void oracle, Wide stage. Apply one, tweak knobs, and press
+**Apply & preview** to audition it.
 
 The fixed character chains are: `none`, `room`, `hall`, `demon`, `masked`,
 `telephone`, `broadcast`, `loudspeaker`, `cave`, `cathedral`, `robot`,
@@ -257,10 +268,13 @@ The fixed character chains are: `none`, `room`, `hall`, `demon`, `masked`,
 
 ## Default voices
 
-A fresh library is seeded with twelve deliberately different characters, each
+A fresh library is seeded with eighteen deliberately different characters, each
 using a different base voice, delivery and effect mix:
 
 `narrator`, `broadcaster`, `scary-storyteller`, `halloween-host`, `anonymous`,
+`hacker`, `propaganda`, `cinema-trailer`, `cave-oracle`, `robot-host`,
+`ghost-whisper`, `alien-signal`, `podcast-host`, `audiobook-narrator`,
+`news-anchor`, `asmr-whisper`, `midnight-villain`, `radio-drama-host`.
 `hacker`, `propaganda`, `cinema-trailer`, `cave-oracle`, `robot-host`,
 `ghost-whisper`, `alien-signal`.
 
@@ -296,6 +310,9 @@ VoiceForge.bat get --all
 VoiceForge.bat set rate=+10% pitch=-20Hz
 VoiceForge.bat style apply scary-deep
 VoiceForge.bat style list
+VoiceForge.bat lab list
+VoiceForge.bat lab apply "Podcast clarity" --preview
+VoiceForge.bat lab random --seed 7
 VoiceForge.bat say "Text to read out loud" --out line1.mp3
 VoiceForge.bat say "Text" --format flac
 VoiceForge.bat file script.txt --prefix chapter-01
@@ -312,6 +329,7 @@ VoiceForge.bat voice use narrator-deep
 VoiceForge.bat voice list
 VoiceForge.bat voice show narrator-deep
 VoiceForge.bat voice update narrator-deep
+VoiceForge.bat voice duplicate narrator-deep --to narrator-deep-alt
 VoiceForge.bat voice delete narrator-deep
 
 VoiceForge.bat preset save trailer
@@ -347,6 +365,16 @@ undoable change, and every value remains editable.
 | `ghost` | ghost | detuned and far away |
 | `vintage` | vintage | worn tape and flutter |
 | `alien` | alien | unstable transmission |
+| `podcast` | broadcast | close podcast host with presence and de-ess |
+| `audiobook` | room | warm, clear audiobook narrator |
+| `news-anchor` | broadcast | crisp news anchor |
+| `asmr` | none | airy, intimate whisper |
+| `trailer` | cinema | deep, wide trailer voice |
+| `radio-drama` | none | tube-warm vintage radio theatre |
+| `villain` | demon | low, smooth growling villain |
+| `oracle` | cathedral | vast, echoing prophecy |
+| `assistant` | none | clean, bright AI assistant |
+| `storyteller` | room | warm fireside storyteller |
 
 Presets are named parameter snapshots independent of styles. Styles are
 built-in; presets are yours.
@@ -572,7 +600,7 @@ this edition: everything in this repository stays free and complete.
 VoiceForge is built by **WinterGate Intelligence Collective** —
 [wintergate.org](https://wintergate.org). Owner: **AnonCatalyst**.
 
-VoiceForge 1.1.0. A voice you own.
+VoiceForge 1.2.0. A voice you own.
 
 Brand: mint `#00ff9d`, violet `#7b2eda`, blue `#00b8ff`, ice-white on near-black.
 Icon and identity are original WIC work.

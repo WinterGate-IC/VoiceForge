@@ -3,8 +3,8 @@
 The result is a timestamped folder under ``releases/`` containing exactly the
 six things a person needs:
 
-    VoiceForge-1.1.0-windows-x64.zip   the portable app and its Python runtime
-    VoiceForge-Setup-1.1.0.exe         the offline Qt installer
+    VoiceForge-1.2.0-windows-x64.zip   the portable app and its Python runtime
+    VoiceForge-Setup-1.2.0.exe         the offline Qt installer
     README.md
     LICENSE
     TRADEMARKS.md                      name and authorship terms
@@ -46,7 +46,7 @@ from voiceforge.installer_core import (  # noqa: E402
     IGNORE, ROOT_DIRS, ROOT_FILES, RUNTIME_DIR,
 )
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 PLATFORM_TAG = "windows-x64"
 PACKAGE_NAME = f"VoiceForge-{VERSION}-{PLATFORM_TAG}.zip"
 SETUP_NAME = f"VoiceForge-Setup-{VERSION}.exe"

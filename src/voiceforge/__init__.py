@@ -4,4 +4,4 @@ Local-first text to speech with a library of voices you own, per-parameter
 undo, and named presets.
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"

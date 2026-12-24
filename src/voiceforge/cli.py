@@ -23,7 +23,11 @@ from .project import Project, find_root
 from .render import FORMAT_LABELS, normalize_format, output_dir as _output_dir
 from .render import render_text as _render
 from .render import slug as _slug
-from .settings import PARAMS, ParamError, defaults, spec
+from .settings import ADVANCED_PARAMS, PARAMS, ParamError, defaults, spec
+from .voice_lab import (
+    PRESETS as LAB_PRESETS, PRESET_DESCRIPTIONS, describe_effects,
+    lab_values, random_lab,
+)
 
 VOICE_SUFFIXES = (".wav", ".mp3", ".flac", ".m4a", ".ogg")
 
@@ -279,6 +283,12 @@ def cmd_voice(args: argparse.Namespace, project: Project) -> int:
             project.set_many([f"reference={prof.name}"])
         print(f"renamed to {prof.name!r}")
 
+    elif action == "duplicate":
+        if not args.to:
+            raise ValueError("usage: vf voice duplicate <old-name> --to <new-name>")
+        prof = library.duplicate(project.root, args.name, args.to)
+        print(f"duplicated voice {library.slug(args.name)!r} as {prof.name!r} ({prof.kind})")
+
     elif action == "seed":
         created = seed_mod.restore(project.root)
         if created:
@@ -354,6 +364,48 @@ def _report(path: Path, project: Project, engine: str) -> None:
 
 
 # ---------------------------------------------------------------- parser
+def cmd_lab(args: argparse.Namespace, project: Project) -> int:
+    """List, apply or randomise Voice Lab presets from the CLI."""
+    action = args.action
+    if action == "list":
+        print("Voice Lab presets:")
+        width = max(len(n) for n in LAB_PRESETS)
+        for name in LAB_PRESETS:
+            print(f"  {name:<{width}}  {PRESET_DESCRIPTIONS.get(name, '')}")
+        active = describe_effects(project.settings)
+        print(f"\nActive lab: {active or 'none (voice untouched)'}")
+        return 0
+    if action == "apply":
+        if not args.name:
+            raise ValueError("usage: vf lab apply <preset>")
+        def norm(text: str) -> str:
+            return "".join(ch for ch in text.lower() if ch.isalnum())
+        key = next((n for n in LAB_PRESETS
+                    if n.lower() == args.name.strip().lower()
+                    or norm(n) == norm(args.name)), None)
+        if key is None:
+            raise ValueError(f"unknown lab preset {args.name!r}. "
+                             f"Known: {', '.join(LAB_PRESETS)}")
+        vals = lab_values(dict(LAB_PRESETS[key]))
+        applied = project.apply_settings(
+            {k: vals[k] for k in ADVANCED_PARAMS}, label=f"lab preset {key}")
+        if applied:
+            print(f"applied voice-lab preset {key!r}: {describe_effects(project.settings)}")
+        else:
+            print(f"voice-lab preset {key!r} is already active")
+        if args.preview:
+            print(f"  preview: {PRESET_DESCRIPTIONS.get(key, '')}")
+        return 0
+    if action == "random":
+        vals = random_lab(args.seed)
+        project.apply_settings(
+            {k: vals[k] for k in ADVANCED_PARAMS},
+            label="lab randomize" + (f" seed={args.seed}" if args.seed is not None else ""))
+        print(f"random voice-lab settings applied: {describe_effects(project.settings)}")
+        return 0
+    raise ValueError(f"unknown lab action {action!r}")
+
+
 def cmd_license(args: argparse.Namespace, project: Project) -> int:
     """Inspect, install or remove a WinterGate licence."""
     action = args.action
@@ -453,13 +505,21 @@ def build_parser(registry: extensions.Registry | None = None) -> argparse.Argume
     s = add("voice", cmd_voice, "build, edit and manage your voice library")
     s.add_argument("action",
                    choices=["create", "add", "use", "update", "rename",
-                            "show", "list", "delete", "seed"])
+                            "duplicate", "show", "list", "delete", "seed"])
     s.add_argument("name", nargs="?", default="")
     s.add_argument("file", nargs="?", default="", help="sample audio (for `add`)")
     s.add_argument("--sample", default=None, help="attach a recording while creating")
     s.add_argument("--notes", default=None)
     s.add_argument("--overwrite", action="store_true")
     s.add_argument("--to", default=None, help="new name (for `rename`)")
+
+    s = add("lab", cmd_lab, "list, apply or randomise Voice Lab presets")
+    s.add_argument("action", choices=["list", "apply", "random"])
+    s.add_argument("name", nargs="?", default="", help="preset name (for `apply`)")
+    s.add_argument("--seed", type=int, default=None,
+                   help="optional seed for a reproducible `random` lab")
+    s.add_argument("--preview", action="store_true",
+                   help="also print the preset description")
 
     s = add("say", cmd_say, "render text to an audio download")
     s.add_argument("text", nargs="+")

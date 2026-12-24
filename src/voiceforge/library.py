@@ -266,6 +266,39 @@ def delete(root: Path, name: str) -> bool:
     return True
 
 
+def duplicate(root: Path, old: str, new: str,
+              include_sample: bool = True) -> Profile:
+    """Copy an existing voice profile under a new name.
+
+    The copy keeps every setting and note, is always treated as your own
+    (non-builtin) profile, and copies the reference recording when there is
+    one so the duplicate is immediately cloneable too. Existing voices are
+    never overwritten.
+    """
+    src = folder(root, old)
+    if not src.is_dir() or not (src / "profile.json").exists():
+        known = ", ".join(p["name"] for p in listing(root)) or "none"
+        raise LibraryError(f"no voice {old!r}. Library: {known}")
+    prof = load(root, old)
+    target = slug(new)
+    if target.lower() == prof.name.lower():
+        raise LibraryError("choose a different name for the duplicate")
+    dst = folder(root, new)
+    if dst.exists():
+        raise LibraryError(f"voice {target!r} already exists")
+    dst.mkdir(parents=True, exist_ok=False)
+    copy = Profile(name=target, settings=dict(prof.settings), notes=prof.notes,
+                   builtin=False, has_audio=False)
+    audio = audio_in(root, old) if include_sample else None
+    if audio is not None:
+        dest = dst / f"reference{audio.suffix.lower()}"
+        shutil.copy2(audio, dest)
+        copy.has_audio = True
+    (dst / "profile.json").write_text(
+        json.dumps(copy.to_dict(), indent=2), encoding="utf-8")
+    return copy
+
+
 def rename(root: Path, old: str, new: str) -> Profile:
     src = folder(root, old)
     if not src.is_dir():

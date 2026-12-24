@@ -28,6 +28,16 @@ class CloneEngine(Engine):
     def reference_path(self, name: str) -> Path | None:
         if not name:
             return None
+        # Go through the library so a custom voices folder chosen in Settings
+        # is honoured; the old hard-coded root/voices lookup silently failed
+        # to find recordings after the user relocated the library.
+        try:
+            from .. import library
+            found = library.audio_in(self.root, name)
+            if found is not None:
+                return found
+        except Exception:
+            pass
         folder = self.root / "voices" / name
         if not folder.is_dir():
             return None

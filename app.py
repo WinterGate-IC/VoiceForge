@@ -25,13 +25,17 @@ vf_env.sanitize()
 
 import gradio as gr  # noqa: E402
 
-from voiceforge import branding, library, paths, seed, styles, themes  # noqa: E402
+from voiceforge import branding, library, paths, presets, seed, styles, themes  # noqa: E402
 from voiceforge.preferences import Preferences  # noqa: E402
 from voiceforge.effects import CHAINS  # noqa: E402
 from voiceforge.project import Project  # noqa: E402
 from voiceforge.render import (  # noqa: E402
     FORMAT_LABELS, normalize_format, output_dir, render_text)
-from voiceforge.settings import PARAMS  # noqa: E402
+from voiceforge.settings import ADVANCED_PARAMS, PARAMS  # noqa: E402
+from voiceforge.voice_lab import (  # noqa: E402
+    GROUPS as LAB_GROUPS, PRESETS as LAB_PRESETS, describe_effects,
+    lab_values, random_lab,
+)
 
 DATA = paths.data_root(__file__)
 NONE = "(no library voice)"
@@ -117,9 +121,43 @@ def _widgets(settings: dict) -> tuple:
     )
 
 
+def _lab_widgets(settings: dict) -> tuple:
+    """All voice-lab slider values in ADVANCED_PARAMS order."""
+    values = lab_values(settings)
+    out = []
+    for key in ADVANCED_PARAMS:
+        spec = PARAMS[key]
+        value = values.get(key, spec.default)
+        out.append(int(value) if spec.kind == "int" else float(value))
+    return tuple(out)
+
+
+def _all_widgets(settings: dict) -> tuple:
+    return (*_widgets(settings), *_lab_widgets(settings))
+
+
+def _lab_map(values) -> dict:
+    return dict(zip(ADVANCED_PARAMS, values or ()))
+
+
 def _sync_seven(project: Project) -> tuple:
     """History-table + status + all sliders, the standard undo output set."""
-    return (hist_rows(), "", *_widgets(project.settings))
+    return (hist_rows(), "", *_all_widgets(project.settings))
+
+
+def on_lab_preset(name: str) -> tuple:
+    if not name or name not in LAB_PRESETS:
+        return tuple(_lab_widgets({}))
+    settings = lab_values(dict(LAB_PRESETS[name]))
+    return tuple(_lab_widgets(settings))
+
+
+def on_lab_reset() -> tuple:
+    return tuple(_lab_widgets({}))
+
+
+def on_lab_random() -> tuple:
+    return tuple(_lab_widgets(random_lab()))
 
 
 # ------------------------------------------------------------- callbacks
@@ -130,9 +168,10 @@ def on_pick_style(style_name: str):
     try:
         st = styles.get(style_name)
     except styles.StyleError as exc:
-        return (*_widgets(merged), project.settings.get("effect", "none"), f"**{exc}**")
+        return (*_widgets(merged), project.settings.get("effect", "none"),
+                *_lab_widgets(merged), f"**{exc}**")
     merged.update(st.params)
-    return (*_widgets(merged), st.effect,
+    return (*_widgets(merged), st.effect, *_lab_widgets(merged),
             f"Style **{st.name}** loaded into the sliders - {st.description}")
 
 
@@ -141,30 +180,34 @@ def on_pick_voice(name: str):
     project = _project()
     if not name or name == NONE:
         return (*_widgets(project.settings), project.settings.get("effect", "none"),
+                *_lab_widgets(project.settings),
                 "No library voice selected - sliders unchanged.")
     try:
         prof = library.load(DATA, name)
     except library.LibraryError as exc:
         return (*_widgets(project.settings), project.settings.get("effect", "none"),
-                f"**{exc}**")
+                *_lab_widgets(project.settings), f"**{exc}**")
 
     merged = dict(project.settings)
     merged.update(prof.settings)
     note = f"Loaded **{prof.name}** ({prof.kind})."
     if library.audio_in(DATA, prof.name):
         note += " Has a recording, so Generate will use the clone engine."
-    return (*_widgets(merged), merged.get("effect", "none"), note)
+    return (*_widgets(merged), merged.get("effect", "none"),
+            *_lab_widgets(merged), note)
 
 
 def generate(text, style_name, lib_voice, edge_voice, rate, pitch, volume,
-             effect, speed, temp, top_k, top_p, rep, output_format="mp3"):
+             effect, speed, temp, top_k, top_p, rep, output_format="mp3",
+             *lab_vals):
     text = (text or "").strip()
     if not text:
         return None, "**Nothing to speak.** Paste a script first."
 
     project = _project()
     values = _slider_values(rate, pitch, volume, effect, speed, temp,
-                            top_k, top_p, rep, edge_voice)
+                            top_k, top_p, rep, edge_voice,
+                            lab=_lab_map(lab_vals))
 
     reference = ""
     if lib_voice and lib_voice != NONE and library.audio_in(DATA, lib_voice):
@@ -183,12 +226,14 @@ def generate(text, style_name, lib_voice, edge_voice, rate, pitch, volume,
         shown = path.relative_to(DATA)
     except ValueError:
         shown = path
-    return str(path), (f"Rendered with **{engine}** + effect `{values['effect']}` "
-                       f"&nbsp; `{shown}` &nbsp; {kb:.0f} KB")
+    lab_note = describe_effects(project.settings)
+    lab_part = f" + voice lab: {lab_note}" if lab_note else ""
+    return str(path), (f"Rendered with **{engine}** + effect `{values['effect']}`"
+                       f"{lab_part} &nbsp; `{shown}` &nbsp; {kb:.0f} KB")
 
 
 def _slider_values(rate, pitch, volume, effect, speed, temp, top_k, top_p,
-                   rep, edge_voice=None) -> dict:
+                   rep, edge_voice=None, lab=None) -> dict:
     """The live widget values, in the same shape the project stores."""
     values = {
         "rate": _pct(rate), "pitch": _hz(pitch), "volume": _pct(volume),
@@ -199,6 +244,10 @@ def _slider_values(rate, pitch, volume, effect, speed, temp, top_k, top_p,
     }
     if edge_voice:
         values["voice"] = edge_voice
+    if lab:
+        for key in ADVANCED_PARAMS:
+            if key in lab and lab[key] is not None:
+                values[key] = lab[key]
     return values
 
 
@@ -220,7 +269,7 @@ def _uploaded_sample(value: object) -> Path | None:
 
 
 def do_create(name, notes, sample, edge_voice, rate, pitch, volume, effect,
-              speed, temp, top_k, top_p, rep):
+              speed, temp, top_k, top_p, rep, *lab_vals):
     if not name or not name.strip():
         return lib_rows(), gr.update(), "**Give the voice a name first.**"
     try:
@@ -229,7 +278,8 @@ def do_create(name, notes, sample, edge_voice, rate, pitch, volume, effect,
         project = _project()
         project.apply_settings(
             _slider_values(rate, pitch, volume, effect, speed, temp,
-                           top_k, top_p, rep, edge_voice),
+                           top_k, top_p, rep, edge_voice,
+                           lab=_lab_map(lab_vals)),
             label="create voice")
         prof = library.create(DATA, name, dict(project.settings),
                               notes=notes or "", overwrite=True)
@@ -258,12 +308,12 @@ def do_attach(name, sample):
 def do_use(name):
     if not name or name == NONE:
         return (*_widgets(_project().settings), _project().settings.get("effect", "none"),
-                "**Pick a voice.**")
+                *_lab_widgets(_project().settings), "**Pick a voice.**")
     try:
         prof = library.load(DATA, name)
     except library.LibraryError as exc:
         return (*_widgets(_project().settings), _project().settings.get("effect", "none"),
-                f"**{exc}**")
+                *_lab_widgets(_project().settings), f"**{exc}**")
     project = _project()
     pairs = [f"{k}={v}" for k, v in prof.settings.items() if k in PARAMS]
     if pairs:
@@ -271,7 +321,19 @@ def do_use(name):
     has_audio = library.audio_in(DATA, prof.name) is not None
     project.set_many([f"reference={prof.name if has_audio else ''}"])
     return (*_widgets(project.settings), project.settings.get("effect", "none"),
+            *_lab_widgets(project.settings),
             f"Active voice: **{prof.name}** ({prof.kind}).")
+
+
+def do_duplicate(old, new):
+    if not old or old == NONE or not new or not new.strip():
+        return lib_rows(), gr.update(), "**Pick a voice and a new name to duplicate it.**"
+    try:
+        prof = library.duplicate(DATA, old, new.strip())
+    except Exception as exc:
+        return lib_rows(), gr.update(), f"**Duplicate failed:** {exc}"
+    return (lib_rows(), gr.update(choices=lib_choices(), value=prof.name),
+            f"Duplicated **{library.slug(old)}** as **{prof.name}** ({prof.kind}).")
 
 
 def do_rename(old, new):
@@ -309,7 +371,7 @@ def do_restore():
 
 def _after(message: str):
     project = _project()
-    return (hist_rows(), message, *_widgets(project.settings))
+    return (hist_rows(), message, *_all_widgets(project.settings))
 
 
 def do_undo(steps: int):
@@ -430,6 +492,47 @@ def build() -> gr.Blocks:
                                 rep = gr.Slider(1.0, 20.0, start[7], step=0.5,
                                                 label="Repetition penalty")
 
+                        with gr.Accordion("Voice lab — deep voice design", open=False):
+                            gr.Markdown(
+                                "Shape the voice itself: presence, air, tube warmth, "
+                                "growl, reverb room size, de-esser, noise gate, tape hiss "
+                                "and every classic lab control. All values are real DSP and "
+                                "are saved with the voice and undo history.")
+                            with gr.Row():
+                                lab_preset = gr.Dropdown(
+                                    choices=list(LAB_PRESETS), value=None,
+                                    label="Voice lab preset", scale=2)
+                                lab_apply_btn = gr.Button("Apply preset", scale=1)
+                                lab_random_btn = gr.Button("Surprise me", scale=1)
+                                lab_reset_btn = gr.Button("Reset lab", scale=1)
+                            lab_sliders = {}
+                            for _group_title, _knobs in LAB_GROUPS:
+                                gr.Markdown(f"**{_group_title}**")
+                                for _start in range(0, len(_knobs), 3):
+                                    with gr.Row():
+                                        for _knob in _knobs[_start:_start + 3]:
+                                            _sp = PARAMS[_knob.key]
+                                            if _sp.kind == "float":
+                                                _unit = "0–1"
+                                            elif _knob.suffix.strip() == "%":
+                                                _unit = "%"
+                                            else:
+                                                _unit = _knob.suffix.strip()
+                                            _label = (f"{_knob.label} ({_unit})"
+                                                      if _unit else _knob.label)
+                                            if _sp.kind == "int":
+                                                _comp = gr.Slider(
+                                                    int(_knob.lo), int(_knob.hi),
+                                                    int(_sp.default), step=1,
+                                                    label=_label)
+                                            else:
+                                                _comp = gr.Slider(
+                                                    float(_sp.lo), float(_sp.hi),
+                                                    float(_sp.default), step=0.05,
+                                                    label=_label)
+                                            lab_sliders[_knob.key] = _comp
+                            lab_inputs = [lab_sliders[_k] for _k in ADVANCED_PARAMS]
+
                         with gr.Row():
                             go = gr.Button("Generate", variant="primary", scale=2)
                             reveal = gr.Button("Open downloads folder", scale=1)
@@ -467,8 +570,9 @@ def build() -> gr.Blocks:
                         attach_btn = gr.Button("Attach recording to an existing voice")
                         use_btn = gr.Button("Activate / load into sliders")
                         with gr.Row():
-                            rename_to = gr.Textbox(label="Rename to")
+                            rename_to = gr.Textbox(label="Rename / duplicate to")
                             rename_btn = gr.Button("Rename")
+                        duplicate_btn = gr.Button("Duplicate voice")
                         delete_btn = gr.Button("Delete voice", variant="stop")
                         restore_btn = gr.Button("Restore built-in default voices")
 
@@ -502,31 +606,42 @@ def build() -> gr.Blocks:
         sliders = [rate, pitch, volume, speed, temp, top_k, top_p, rep]
         tuning = [*sliders, effect]
 
-        style.change(on_pick_style, inputs=[style], outputs=[*tuning, status])
-        lib_voice.change(on_pick_voice, inputs=[lib_voice], outputs=[*tuning, status])
+        style.change(on_pick_style, inputs=[style],
+                     outputs=[*tuning, *lab_inputs, status])
+        lib_voice.change(on_pick_voice, inputs=[lib_voice],
+                         outputs=[*tuning, *lab_inputs, status])
+
+        lab_apply_btn.click(on_lab_preset, inputs=[lab_preset],
+                            outputs=lab_inputs)
+        lab_reset_btn.click(on_lab_reset, outputs=lab_inputs)
+        lab_random_btn.click(on_lab_random, outputs=lab_inputs)
 
         go.click(generate,
                  inputs=[text, style, lib_voice, edge_voice, rate, pitch, volume,
-                         effect, speed, temp, top_k, top_p, rep, output_format],
+                         effect, speed, temp, top_k, top_p, rep, output_format,
+                         *lab_inputs],
                  outputs=[audio, status])
         reveal.click(reveal_output, outputs=status)
 
         create_btn.click(
             do_create,
             inputs=[vname, vnotes, vsample, edge_voice, rate, pitch, volume,
-                    effect, speed, temp, top_k, top_p, rep],
+                    effect, speed, temp, top_k, top_p, rep, *lab_inputs],
             outputs=[lib_table, lib_voice, lib_status])
         attach_btn.click(do_attach, inputs=[vname, vsample],
                          outputs=[lib_table, lib_status])
-        use_btn.click(do_use, inputs=[lib_voice], outputs=[*tuning, lib_status])
+        use_btn.click(do_use, inputs=[lib_voice],
+                      outputs=[*tuning, *lab_inputs, lib_status])
         rename_btn.click(do_rename, inputs=[lib_voice, rename_to],
                          outputs=[lib_table, lib_voice, lib_status])
+        duplicate_btn.click(do_duplicate, inputs=[lib_voice, rename_to],
+                            outputs=[lib_table, lib_voice, lib_status])
         delete_btn.click(do_delete, inputs=[lib_voice],
                          outputs=[lib_table, lib_voice, lib_status])
         restore_btn.click(do_restore,
                           outputs=[lib_table, lib_voice, lib_status])
 
-        hist_outputs = [hist_table, hist_status, *sliders]
+        hist_outputs = [hist_table, hist_status, *sliders, *lab_inputs]
         undo1.click(lambda: do_undo(1), outputs=hist_outputs)
         undo5.click(lambda: do_undo(5), outputs=hist_outputs)
         undoall.click(do_undo_all, outputs=hist_outputs)

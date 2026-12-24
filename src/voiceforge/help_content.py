@@ -92,12 +92,18 @@ quick buttons set common voices instantly:</p>
 <p>You can also type any name from Microsoft's Edge catalogue, for example
 <code>en-GB-SoniaNeural</code>. Press <b>Refresh voice list</b> to fetch the
 current catalogue; the cached copy is used when offline.</p>
+<h2>Languages and accents</h2>
+<p>The voice picker also filters by language/accent and includes curated
+highlights for French, Spanish, German, Italian, Portuguese, Japanese, Korean,
+Mandarin, Russian, Dutch, Polish and Hindi voices alongside English.</p>
 <h2>Your Voice Library</h2>
 <p>The <b>Voice Library</b> tab saves voices you tuned yourself. A saved voice
-remembers the engine settings, the Advanced voice-lab knobs and the effect
-chain. Built-in profiles are ordinary profiles too - edit one and it is
-upgraded in place, never silently reset. Deleting a profile never deletes the
-audio of a reference recording unless you ask it to.</p>
+remembers the engine settings, the complete 26-control voice lab and the
+effect chain. Built-in profiles are ordinary profiles too - edit one and it is
+upgraded in place, never silently reset. Use <b>Duplicate…</b> to copy a voice
+profile (settings plus recording) for a variation without touching the
+original. Deleting a profile never deletes the audio of a reference recording
+unless you ask it to.</p>
 <p><b>Clone</b> voices use a reference recording and run locally after the
 model is installed. They are slower and stay sequential, because the model is
 large; Edge voices are the fast, network-backed option.</p>
@@ -133,8 +139,10 @@ rest of your work.</p>
         body="""
 <h2>Preview is not a download</h2>
 <p><b>Preview</b> renders only the first short section (about 320 characters)
-to a private cache and plays it immediately. It does not touch your downloads
-folder and does not add an undo step. Use it to test a voice or effect cheaply.</p>
+to a private cache and plays it immediately. On the Script tab, if you select
+some text first, Preview speaks that selection instead - handy for auditioning
+one line or a single character's dialogue. It does not touch your downloads
+folder and does not add an undo step.</p>
 <h2>Generate</h2>
 <p><b>Generate</b> renders the whole script as <b>one finished file</b>.
 Temporary parts live in a hidden cache, are stitched with a short pause, and
@@ -184,22 +192,89 @@ cheaper.</p>
     Guide(
         key="effects",
         title="Effects and the Advanced voice lab",
-        summary="Echo, hall, bass, radio, telephone and 18 fine controls.",
-        tags=("effect", "echo", "bass", "hall", "robot", "hacker", "scary", "advanced"),
+        summary="Echo, hall, bass, radio and a deep 26-control voice lab.",
+        tags=("effect", "echo", "bass", "hall", "robot", "hacker", "scary",
+              "advanced", "presence", "air", "warmth", "de-ess", "gate",
+              "growl", "hiss", "reverb size"),
         body="""
 <h2>Effect chains</h2>
 <p>On <b>Speak</b>, the effect list applies a finished chain to the stitched
-file: room, hall, cathedral, cave, echo, scary echo, telephone, radio,
-loudspeaker, lo-fi, robot, alien, chipmunk, giant, whisper, underwater and
-more. The built-in style presets (Scary, Propaganda, Hacker, Anonymous, Scary
-Echo, Halloween) set a voice, delivery and chain together.</p>
-<h2>Advanced</h2>
-<p>The <b>Advanced</b> button opens the voice lab. It has 18 parameters -
-bass, treble, punch, width, echo time/feedback/mix, reverb, chorus, drive,
-ring modulation, tremolo, vibrato, flutter and bit-crush - plus named presets.
-Changes are real audio processing, not labels. <b>Revert this parameter</b>
+file: room, hall, cathedral, cave, echo, telephone, broadcast, loudspeaker,
+megaphone, cinema, robot, underwater, ghost, vintage, alien, demon, masked
+and more. <b>Style presets</b> set a voice, delivery, effect chain and voice
+lab together - from clean narrator and podcast host to villain, oracle, ASMR,
+radio drama and trailer.</p>
+<h2>Quick Voice Lab on Speak</h2>
+<p>The <b>Quick voice lab</b> box gives you the everyday controls without
+opening a dialog: Bass, Treble, Presence, Air, Warmth, Punch, De-ess and
+Reverb, plus a preset picker and Reset. Every change updates the full voice
+lab behind the scenes, is undoable, and is saved into voice profiles.</p>
+<h2>Advanced Voice Lab (26 controls)</h2>
+<p>The <b>Advanced voice lab…</b> button opens the full workshop in four tabs:</p>
+<ul>
+  <li><b>Tone &amp; EQ</b> - bass shelf, treble shelf, presence bell (~3.5 kHz),
+      air shelf (&gt;8 kHz), punch compression and stereo width. Width above
+      100% now widens mono Edge renders too.</li>
+  <li><b>Space &amp; echo</b> - echo delay/repeats/amount, reverb amount,
+      reverb room size (booth to cathedral) and chorus.</li>
+  <li><b>Character</b> - tube warmth, saturation/drive, growl/throat grit,
+      ring modulation + frequency, tremolo, vibrato, tape flutter and bit-crush.</li>
+  <li><b>Cleanup &amp; noise</b> - noise gate, dynamic de-esser and tape/room
+      hiss bed.</li>
+</ul>
+<p>There are <b>18 Voice Lab presets</b> - including Podcast clarity, Crisp
+narrator, Tube radio, Cinema hall, Growling beast, Close whisper, Lo-fi
+cassette and Void oracle - plus a <b>Surprise me</b> randomizer that stays
+inside safe musical ranges. <b>Revert this parameter</b> in History &amp; Undo
 undoes one knob; the whole lab is one undo step when you save a voice.</p>
-<p>Heavy chains take longer on a long file. Preview first to audition them.</p>
+<p>Heavy chains take longer on a long file. Use <b>Quick preview</b> first -
+if you select text on the Script tab, preview renders that selection instead
+of the opening lines.</p>
+""",
+    ),
+    Guide(
+        key="voice-lab",
+        title="Voice Lab recipes: de-essing, warmth, presence and space",
+        summary="How to use the new depth controls to fix common voice problems.",
+        tags=("voice lab", "podcast", "audiobook", "asmr", "deess", "de-ess",
+              "warmth", "presence", "air", "gate", "growl", "hiss", "preset"),
+        body="""
+<h2>Fix harsh 's' sounds - De-esser</h2>
+<p>If Edge voices sound piercing on 's' and 'sh', open <b>Advanced voice lab
+→ Cleanup &amp; noise</b> and raise <b>De-esser</b> to 25-40%. The high band
+is turned down only while sibilance is happening, so the rest of the voice
+keeps its clarity. <b>Podcast clarity</b> and <b>Crisp narrator</b> are good
+starting presets.</p>
+<h2>Make a thin voice feel closer - Presence &amp; Warmth</h2>
+<p><b>Presence</b> (+2 to +5 dB) lifts consonants and diction around 3.5 kHz.
+<b>Warmth</b> (15-35%) adds gentle tube-style even harmonics and body without
+the hard edge of Drive. Add <b>Air</b> (+1 to +4 dB) for a little sheen above
+8 kHz, and a small <b>De-esser</b> to keep it smooth.</p>
+<h2>Quiet the gaps - Gate</h2>
+<p>The <b>Noise gate</b> gently lowers quiet gaps and room tails. It is handy
+for whisper/ASMR recordings and cloned samples. Start around 10-20% so soft
+words are not clipped; reset to 0 for dense music or singing.</p>
+<h2>Change the room - Reverb + Reverb size</h2>
+<p><b>Reverb</b> is the amount of room; <b>Reverb room size</b> shapes how big
+that room is - 0% is a tight booth, 50% a medium room and 100% a cathedral.
+Raise Reverb first, then move Size to taste.</p>
+<h2>Monsters, radio ghosts and old tape</h2>
+<ul>
+  <li><b>Growl</b> adds a low throaty rasp - combine with Warmth and Bass in
+      the <b>Growling beast</b> or <b>Villain</b> style.</li>
+  <li><b>Hiss</b> adds a faint high noise floor for <b>Tube radio</b>,
+      <b>Radio drama</b> and <b>Lo-fi cassette</b> presets; pair it with
+      Flutter and a rolled-off Treble.</li>
+  <li><b>Void oracle</b> pairs a 95% room size with light echo and wide stereo
+      for a huge, slow, prophecy character.</li>
+</ul>
+<h2>Try, undo, save</h2>
+<p>Pick a preset in Quick voice lab or the Advanced dialog, press <b>Apply &amp;
+preview</b> to audition, then save the result with <b>Create</b> or
+<b>Update</b> in Voice Library. Use <b>Duplicate…</b> to keep the original
+and make a variant with different lab settings. From the terminal:
+<code>vf lab list</code>, <code>vf lab apply "Podcast clarity"</code> and
+<code>vf lab random</code>.</p>
 """,
     ),
     Guide(

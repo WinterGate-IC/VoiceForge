@@ -46,9 +46,12 @@ from voiceforge import branding, env as vf_env  # noqa: E402
 from voiceforge import audio_io, help_content, help_dialogs  # noqa: E402
 from voiceforge import extensions, licensing  # noqa: E402
 from voiceforge import library, paths, qt_theme, seed, styles  # noqa: E402
+from voiceforge import presets as presets_mod  # noqa: E402
 from voiceforge import voice_choices  # noqa: E402
-from voiceforge.advanced_effects import (  # noqa: E402
-    AdvancedEffectsDialog, describe_effects, lab_values,
+from voiceforge.advanced_effects import AdvancedEffectsDialog  # noqa: E402
+from voiceforge.voice_lab import (  # noqa: E402
+    KNOBS, PRESETS as LAB_PRESETS, PRESET_DESCRIPTIONS,
+    describe_effects, lab_values,
 )
 from voiceforge.effects import CHAINS  # noqa: E402
 from voiceforge.preferences import Preferences  # noqa: E402
@@ -72,6 +75,13 @@ FALLBACK_VOICES = [
     "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
     "en-GB-RyanNeural", "en-GB-SoniaNeural", "en-AU-NatashaNeural",
 ]
+QUICK_LAB_KEYS = ("bass", "treble", "presence", "air",
+                  "warmth", "punch", "deess", "reverb")
+QUICK_LAB_LABELS = {
+    "bass": "Bass", "treble": "Treble", "presence": "Presence",
+    "air": "Air", "warmth": "Warmth", "punch": "Punch",
+    "deess": "De-ess", "reverb": "Reverb",
+}
 
 
 # ----------------------------------------------------------------- utilities
@@ -148,6 +158,7 @@ class VoicePickerDialog(QDialog):
         self.setMinimumSize(760, 560)
         self._choices = voice_choices.merge_choices(names)
         self._current = current
+        self._locales = sorted({c.locale for c in self._choices if c.locale})
 
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
@@ -171,8 +182,14 @@ class VoicePickerDialog(QDialog):
                 ("Female voices", voice_choices.FEMALE),
                 ("Other / characters", voice_choices.OTHER)):
             self.mode.addItem(label, value)
+        self.lang = QComboBox()
+        self.lang.addItem("All languages", "")
+        for _locale in self._locales:
+            self.lang.addItem(_locale, _locale)
+        self.lang.setToolTip("Filter the catalogue by language / accent.")
         filters.addWidget(self.search, 1)
         filters.addWidget(self.mode)
+        filters.addWidget(self.lang)
         layout.addLayout(filters)
 
         self.voices = QListWidget()
@@ -195,6 +212,7 @@ class VoicePickerDialog(QDialog):
 
         self.search.textChanged.connect(self._refill)
         self.mode.currentIndexChanged.connect(self._refill)
+        self.lang.currentIndexChanged.connect(self._refill)
         self.voices.currentItemChanged.connect(self._show_detail)
         self.voices.itemDoubleClicked.connect(lambda _item: self.accept())
         wanted = self.mode.findData(mode)
@@ -205,12 +223,15 @@ class VoicePickerDialog(QDialog):
     def _refill(self) -> None:
         query = self.search.text().strip().lower()
         mode = self.mode.currentData()
+        lang = self.lang.currentData()
         self.voices.clear()
         for choice in self._choices:
             if mode == "Featured" and not choice.featured:
                 continue
             if mode in (voice_choices.MALE, voice_choices.FEMALE,
                         voice_choices.OTHER) and choice.gender != mode:
+                continue
+            if lang and choice.locale != lang:
                 continue
             haystack = " ".join(
                 (choice.name, choice.short, choice.locale, choice.note)).lower()
@@ -227,7 +248,7 @@ class VoicePickerDialog(QDialog):
         if self.voices.currentItem() is None and self.voices.count():
             self.voices.setCurrentRow(0)
         if not self.voices.count():
-            self.detail.setText("No voice matches that search.")
+            self.detail.setText("No voice matches that search or language filter.")
 
     def _show_detail(self, current, _previous=None) -> None:
         if current is None:
@@ -267,11 +288,13 @@ class LabeledSlider(QWidget):
 
     def __init__(self, title: str, lo: int, hi: int, value: int,
                  scale: int = 1, suffix: str = "", signed: bool = False,
+                 percent: bool = False, compact: bool = False,
                  parent=None) -> None:
         super().__init__(parent)
         self.scale = scale
         self.suffix = suffix
         self.signed = signed
+        self.percent = bool(percent)
 
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(lo, hi)
@@ -280,9 +303,9 @@ class LabeledSlider(QWidget):
         self.slider.valueChanged.connect(self._refresh)
 
         self.name = QLabel(title)
-        self.name.setMinimumWidth(112)
+        self.name.setMinimumWidth(86 if compact else 112)
         self.readout = QLabel()
-        self.readout.setMinimumWidth(64)
+        self.readout.setMinimumWidth(42 if compact else 64)
         self.readout.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
 
         row = QHBoxLayout(self)
@@ -294,7 +317,9 @@ class LabeledSlider(QWidget):
 
     def _refresh(self, _=None) -> None:
         v = self.slider.value()
-        if self.scale == 1:
+        if self.percent:
+            text = f"{v}%"
+        elif self.scale == 1:
             text = f"{v:+d}" if self.signed else str(v)
         else:
             text = f"{v / self.scale:.2f}"
@@ -860,7 +885,7 @@ class MainWindow(QMainWindow):
             dv.addWidget(s)
         lv.addWidget(delivery)
 
-        tuning = QGroupBox("Effects & clone tuning")
+        tuning = QGroupBox("Effects & voice lab")
         tv = QVBoxLayout(tuning)
         tv.setSpacing(8)
         self.effect_combo = QComboBox()
@@ -876,9 +901,9 @@ class MainWindow(QMainWindow):
         advanced_row = QHBoxLayout()
         self.advanced_btn = QPushButton("Advanced voice lab…")
         self.advanced_btn.setToolTip(
-            "Echo, bass, compression, stereo width, chorus, ring modulation, "
-            "vibrato, tape flutter, bit-crush and more. Every value is "
-            "undoable and can be saved into a voice.")
+            "26 controls across Tone & EQ, Space & echo, Character and "
+            "Cleanup & noise, plus 18 presets and Surprise me. Every value is "
+            "undoable and saved into a voice.")
         self.advanced_btn.clicked.connect(self._open_advanced)
         advanced_row.addWidget(self.advanced_btn)
         advanced_row.addStretch(1)
@@ -887,19 +912,67 @@ class MainWindow(QMainWindow):
         self.advanced_summary.setWordWrap(True)
         self.advanced_summary.setObjectName("mutedSmall")
         tv.addWidget(self.advanced_summary)
+        lv.addWidget(tuning)
 
-        clone_note = QLabel("Clone-engine knobs (ignored by the edge engine)")
-        clone_note.setObjectName("mutedSmall")
-        tv.addWidget(clone_note)
+        quick_lab = QGroupBox("Quick voice lab")
+        qlv = QVBoxLayout(quick_lab)
+        qlv.setSpacing(8)
+        preset_row = QHBoxLayout()
+        preset_row.addWidget(QLabel("Preset"))
+        self.lab_preset_combo = QComboBox()
+        self.lab_preset_combo.addItem("Custom / off")
+        for _name in LAB_PRESETS:
+            self.lab_preset_combo.addItem(_name)
+        self.lab_preset_combo.setToolTip(
+            "Load a curated voice-lab preset into the quick controls. "
+            "Every value stays editable afterwards.")
+        self.lab_preset_combo.currentTextChanged.connect(self._on_lab_preset_combo)
+        preset_row.addWidget(self.lab_preset_combo, 1)
+        self.quick_lab_reset_btn = QPushButton("Reset")
+        self.quick_lab_reset_btn.setToolTip(
+            "Reset every voice-lab control to neutral (voice untouched).")
+        self.quick_lab_reset_btn.clicked.connect(self._reset_quick_lab)
+        preset_row.addWidget(self.quick_lab_reset_btn)
+        qlv.addLayout(preset_row)
 
+        quick_grid = QGridLayout()
+        quick_grid.setHorizontalSpacing(8)
+        quick_grid.setVerticalSpacing(2)
+        self.quick_lab_sliders: dict[str, LabeledSlider] = {}
+        for _i, _key in enumerate(QUICK_LAB_KEYS):
+            _knob = KNOBS[_key]
+            _spec = PARAMS[_key]
+            if _spec.kind == "float":
+                _slider = LabeledSlider(
+                    QUICK_LAB_LABELS[_key],
+                    int(round(float(_spec.lo) * 100)),
+                    int(round(float(_spec.hi) * 100)),
+                    int(round(float(_spec.default) * 100)),
+                    scale=100, percent=True, compact=True)
+            else:
+                _slider = LabeledSlider(
+                    QUICK_LAB_LABELS[_key], int(_knob.lo), int(_knob.hi),
+                    int(round(float(_spec.default))),
+                    suffix=_knob.suffix, signed=_knob.signed, compact=True)
+            _slider.setToolTip(_spec.help)
+            _slider.slider.valueChanged.connect(
+                lambda _v: self._on_quick_lab_changed())
+            self.quick_lab_sliders[_key] = _slider
+            quick_grid.addWidget(_slider, _i // 2, _i % 2)
+        qlv.addLayout(quick_grid)
+        lv.addWidget(quick_lab)
+
+        clone_box = QGroupBox("Clone-engine tuning (ignored by the edge engine)")
+        cb = QVBoxLayout(clone_box)
+        cb.setSpacing(6)
         self.s_speed = LabeledSlider("Speed", 50, 200, 100, scale=100)
         self.s_temp = LabeledSlider("Temperature", 5, 150, 75, scale=100)
         self.s_topk = LabeledSlider("top_k", 1, 200, 50)
         self.s_topp = LabeledSlider("top_p", 10, 100, 85, scale=100)
         self.s_rep = LabeledSlider("Repetition", 10, 200, 50, scale=10)
         for s in (self.s_speed, self.s_temp, self.s_topk, self.s_topp, self.s_rep):
-            tv.addWidget(s)
-        lv.addWidget(tuning)
+            cb.addWidget(s)
+        lv.addWidget(clone_box)
         lv.addStretch(1)
 
         # Keep every control reachable on a small laptop screen: the left
@@ -941,8 +1014,9 @@ class MainWindow(QMainWindow):
 
         self.preview_btn = QPushButton("▶  Quick preview")
         self.preview_btn.setToolTip(
-            "Render the first lines with the current voice and effects and "
-            "play them straight away. Nothing is written to downloads.")
+            "Render the first lines (or the selected text on the Script tab) "
+            "with the current voice and effects and play them straight away. "
+            "Nothing is written to downloads.")
         self.preview_btn.clicked.connect(self._on_preview)
 
         player_buttons = QHBoxLayout()
@@ -1141,6 +1215,9 @@ class MainWindow(QMainWindow):
         attach.clicked.connect(self._attach_sample)
         use = QPushButton("Use voice")
         use.clicked.connect(self._use_voice)
+        duplicate = QPushButton("Duplicate…")
+        duplicate.setToolTip("Copy this voice profile (settings and recording) under a new name.")
+        duplicate.clicked.connect(self._duplicate_voice)
         rename = QPushButton("Rename…")
         rename.clicked.connect(self._rename_voice)
         delete = QPushButton("Delete")
@@ -1150,7 +1227,7 @@ class MainWindow(QMainWindow):
         restore = QPushButton("Restore defaults")
         restore.setToolTip("Re-create any of the built-in starter voices you deleted")
         restore.clicked.connect(self._restore_defaults)
-        for b in (create, update, attach, use, rename, delete, play_sample, restore):
+        for b in (create, update, attach, use, duplicate, rename, delete, play_sample, restore):
             row.addWidget(b)
         layout.addLayout(row)
 
@@ -1213,6 +1290,23 @@ class MainWindow(QMainWindow):
         row2.addWidget(self.jump_spin)
         row2.addWidget(jump)
         layout.addLayout(row2)
+
+        row3 = QHBoxLayout()
+        self.preset_combo = QComboBox()
+        self.preset_combo.setMinimumWidth(180)
+        self.preset_combo.setToolTip("Named presets saved on disk under presets/. Load one in a single click.")
+        save_preset = QPushButton("Save preset…")
+        save_preset.clicked.connect(self._save_preset)
+        load_preset = QPushButton("Load preset")
+        load_preset.clicked.connect(self._load_preset)
+        delete_preset = QPushButton("Delete preset")
+        delete_preset.clicked.connect(self._delete_preset)
+        row3.addWidget(QLabel("Saved presets"))
+        row3.addWidget(self.preset_combo, 1)
+        row3.addWidget(save_preset)
+        row3.addWidget(load_preset)
+        row3.addWidget(delete_preset)
+        layout.addLayout(row3)
 
         self.hist_status = QLabel("")
         self.hist_status.setObjectName("muted")
@@ -1710,6 +1804,65 @@ class MainWindow(QMainWindow):
     def _set_advanced(self, settings: dict | None) -> None:
         self._advanced = lab_values(settings)
         self._update_advanced_summary()
+        self._sync_quick_lab()
+
+    def _on_quick_lab_changed(self) -> None:
+        if getattr(self, "_loading", False):
+            return
+        sliders = getattr(self, "quick_lab_sliders", None)
+        if not sliders:
+            return
+        for key, slider in sliders.items():
+            sp = PARAMS[key]
+            value = slider.value()
+            self._advanced[key] = int(round(value)) if sp.kind == "int" else round(float(value), 2)
+        self._update_advanced_summary()
+        self._refresh_lab_preset_combo()
+
+    def _matching_lab_preset(self) -> str:
+        if not getattr(self, "quick_lab_sliders", None):
+            return ""
+        cur = {k: round(float(self._advanced.get(k, PARAMS[k].default)), 4)
+               for k in ADVANCED_PARAMS}
+        for name, preset in LAB_PRESETS.items():
+            full = lab_values(dict(preset))
+            if all(abs(cur.get(k, 0.0) - round(float(full.get(k, 0.0)), 4)) < 0.005
+                   for k in ADVANCED_PARAMS):
+                return name
+        return ""
+
+    def _refresh_lab_preset_combo(self) -> None:
+        combo = getattr(self, "lab_preset_combo", None)
+        if combo is None:
+            return
+        name = self._matching_lab_preset()
+        combo.blockSignals(True)
+        idx = combo.findText(name) if name else 0
+        combo.setCurrentIndex(max(0, idx))
+        combo.blockSignals(False)
+
+    def _sync_quick_lab(self) -> None:
+        sliders = getattr(self, "quick_lab_sliders", {})
+        for key, slider in sliders.items():
+            slider.set_value(self._advanced.get(key, PARAMS[key].default))
+        self._refresh_lab_preset_combo()
+
+    def _on_lab_preset_combo(self, name: str) -> None:
+        if getattr(self, "_loading", False) or name not in LAB_PRESETS:
+            return
+        self._advanced = lab_values(dict(LAB_PRESETS[name]))
+        self._sync_quick_lab()
+        self._update_advanced_summary()
+        self.status.setText(
+            f"Voice lab preset “{name}” loaded - "
+            f"{PRESET_DESCRIPTIONS.get(name, 'custom sound design')}. "
+            "Preview it or Generate to hear it.")
+
+    def _reset_quick_lab(self) -> None:
+        self._advanced = lab_values()
+        self._sync_quick_lab()
+        self._update_advanced_summary()
+        self.status.setText("Voice lab reset - the voice is untouched by the lab.")
 
     def _update_advanced_summary(self) -> None:
         label = getattr(self, "advanced_summary", None)
@@ -1937,8 +2090,7 @@ class MainWindow(QMainWindow):
         dialog = AdvancedEffectsDialog(self._advanced_values(), self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self._advanced = dialog.values()
-        self._update_advanced_summary()
+        self._set_advanced(dialog.values())
         self.status.setText(
             f"Voice lab applied: {describe_effects(self._advanced_values())}. "
             "Preview it or Generate to keep it.")
@@ -2024,6 +2176,14 @@ class MainWindow(QMainWindow):
         self.render_worker.start()
         self._refresh_history()
 
+    def _preview_text(self) -> tuple[str, bool]:
+        """The quick-preview excerpt: selected script text first, else opening lines."""
+        text = self.script.toPlainText().strip()
+        selected = self.script.textCursor().selectedText().strip()
+        if selected:
+            return preview_excerpt(selected), True
+        return preview_excerpt(text), False
+
     def _on_preview(self) -> None:
         """Render a short excerpt and play it without touching downloads."""
         text = self.script.toPlainText().strip()
@@ -2035,7 +2195,7 @@ class MainWindow(QMainWindow):
         if self.render_worker and self.render_worker.isRunning():
             return
 
-        excerpt = preview_excerpt(text)
+        excerpt, using_selection = self._preview_text()
         project = self._project()
         values = self.collect_values()
         try:
@@ -2052,7 +2212,9 @@ class MainWindow(QMainWindow):
         self._busy(True)
         self._start_progress("Quick preview · first lines with the current voice")
         self.status.setText(
-            "Building a quick preview with the current voice and effects…")
+            ("Building a quick preview of your selected text with the current voice and effects…"
+             if using_selection else
+             "Building a quick preview with the current voice and effects…"))
         worker = Worker(
             lambda: render_text(
                 project, excerpt, out=target, overrides=values,
@@ -2190,6 +2352,79 @@ class MainWindow(QMainWindow):
                     item.setBackground(current_brush)
                 self.hist_table.setItem(r, c, item)
         self.hist_table.scrollToBottom()
+        self._refresh_presets()
+
+    def _refresh_presets(self) -> None:
+        combo = getattr(self, "preset_combo", None)
+        if combo is None:
+            return
+        current = combo.currentText()
+        names = [name for name, _ in presets_mod.listing(DATA)]
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems(names)
+        idx = combo.findText(current)
+        if idx >= 0:
+            combo.setCurrentIndex(idx)
+        combo.blockSignals(False)
+
+    def _save_preset(self) -> None:
+        suggested = self.preset_combo.currentText() or "my-preset"
+        name, ok = QInputDialog.getText(
+            self, "Save preset", "Name this preset:", text=suggested)
+        if not ok or not (name or "").strip():
+            return
+        clean = name.strip()
+
+        def action() -> None:
+            # Snapshot what the user currently sees (live sliders + lab),
+            # without adding an undo step just for saving a preset.
+            live = dict(self._project().settings)
+            live.update(self.collect_values())
+            target = presets_mod.save(DATA, clean, live)
+            self._refresh_presets()
+            idx = self.preset_combo.findText(clean)
+            if idx >= 0:
+                self.preset_combo.setCurrentIndex(idx)
+            self.hist_status.setText(f"Saved preset “{clean}” ({target.name}).")
+
+        self._guard(action)
+
+    def _load_preset(self) -> None:
+        name = self.preset_combo.currentText().strip()
+        if not name:
+            self.hist_status.setText("No saved preset selected.")
+            return
+
+        def action() -> None:
+            settings = presets_mod.load(DATA, name)
+            project = self._project()
+            project.apply_settings(settings, label=f"load preset {name}")
+            self._sync_from_project()
+            self._refresh_history()
+            self.hist_status.setText(f"Loaded preset “{name}”.")
+
+        self._guard(action)
+
+    def _delete_preset(self) -> None:
+        name = self.preset_combo.currentText().strip()
+        if not name:
+            self.hist_status.setText("No saved preset selected.")
+            return
+        confirm = QMessageBox.question(
+            self, "Delete preset", f"Delete the saved preset “{name}”?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+
+        def action() -> None:
+            gone = presets_mod.delete(DATA, name)
+            self._refresh_presets()
+            self.hist_status.setText(
+                f"Deleted preset “{name}”." if gone else f"No preset named “{name}”.")
+
+        self._guard(action)
 
     def _pick_sample(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -2250,6 +2485,28 @@ class MainWindow(QMainWindow):
             self._refresh_library()
             self._refresh_history()
             self.lib_status.setText(f"“{name}” now uses the current settings.")
+
+        self._guard(action)
+
+    def _duplicate_voice(self) -> None:
+        name = self._selected_voice()
+        if not name:
+            self.lib_status.setText("Select a voice in the table first.")
+            return
+        new_name, ok = QInputDialog.getText(
+            self, "Duplicate voice",
+            f"New name for a copy of “{name}” (settings and recording are copied):",
+            text=f"{name}-copy")
+        if not ok or not (new_name or "").strip():
+            return
+
+        def action() -> None:
+            prof = library.duplicate(DATA, name, new_name.strip())
+            self._refresh_library()
+            self._refresh_history()
+            self.lib_combo.setCurrentText(prof.name)
+            self.lib_status.setText(
+                f"Duplicated “{name}” as “{prof.name}” ({prof.kind}).")
 
         self._guard(action)
 

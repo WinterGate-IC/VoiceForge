@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "VoiceForge"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 COMPANY = "WinterGate Intelligence Collective"
 COMPANY_SHORT = "WIC"
 OWNER = "AnonCatalyst"

@@ -285,6 +285,21 @@ class TestLongFormRender(unittest.TestCase):
                      if ".vf-" in p.name or p.suffix == ".part"]
         self.assertEqual(leftovers, [])
 
+    def test_new_voice_lab_depth_pack_renders_and_widens_mono(self) -> None:
+        outcome = render.render_text(
+            self.project, "Testing the new voice lab controls.",
+            out=self.root / "lab-depth.wav",
+            overrides={"presence": 5, "air": 3, "warmth": 0.4,
+                       "deess": 0.3, "gate": 10, "growl": 0.15,
+                       "reverb": 0.25, "reverb_size": 85, "hiss": 8,
+                       "width": 140})
+        self.assertTrue(outcome.path.exists())
+        self.assertGreater(outcome.meta["bytes"], 100)
+        import soundfile as sf
+        info = sf.info(str(outcome.path))
+        self.assertEqual(info.channels, 2,
+                         "width > 100 should widen a mono engine render")
+        self.assertEqual(str(outcome.meta["format"]).lower(), "wav")
 
 
 if __name__ == "__main__":

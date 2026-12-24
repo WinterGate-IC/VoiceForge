@@ -97,6 +97,38 @@ CURATED: tuple[VoiceChoice, ...] = (
     VoiceChoice("en-US-SteffanNeural", "Steffan", MALE, "en-US",
                 "mature narrator"),
     VoiceChoice("en-GB-MaisieNeural", "Maisie", OTHER, "en-GB", "child voice"),
+
+    # Multilingual catalogue highlights: real Microsoft Edge voices that cover
+    # the major languages and accents people ask for most.
+    VoiceChoice("fr-CA-AntoineNeural", "Antoine", MALE, "fr-CA", "French, warm"),
+    VoiceChoice("fr-FR-DeniseNeural", "Denise", FEMALE, "fr-FR", "French"),
+    VoiceChoice("es-ES-AlvaroNeural", "Alvaro", MALE, "es-ES", "Spanish"),
+    VoiceChoice("es-ES-ElviraNeural", "Elvira", FEMALE, "es-ES", "Spanish"),
+    VoiceChoice("es-MX-JorgeNeural", "Jorge", MALE, "es-MX", "Mexican Spanish"),
+    VoiceChoice("de-DE-ConradNeural", "Conrad", MALE, "de-DE", "German"),
+    VoiceChoice("de-DE-KatjaNeural", "Katja", FEMALE, "de-DE", "German"),
+    VoiceChoice("it-IT-DiegoNeural", "Diego", MALE, "it-IT", "Italian"),
+    VoiceChoice("it-IT-ElsaNeural", "Elsa", FEMALE, "it-IT", "Italian"),
+    VoiceChoice("pt-BR-AntonioNeural", "Antonio", MALE, "pt-BR",
+                "Brazilian Portuguese"),
+    VoiceChoice("pt-BR-FranciscaNeural", "Francisca", FEMALE, "pt-BR",
+                "Brazilian Portuguese"),
+    VoiceChoice("ja-JP-KeitaNeural", "Keita", MALE, "ja-JP", "Japanese"),
+    VoiceChoice("ja-JP-NanamiNeural", "Nanami", FEMALE, "ja-JP", "Japanese"),
+    VoiceChoice("ko-KR-InJoonNeural", "InJoon", MALE, "ko-KR", "Korean"),
+    VoiceChoice("ko-KR-SunHiNeural", "SunHi", FEMALE, "ko-KR", "Korean"),
+    VoiceChoice("zh-CN-YunxiNeural", "Yunxi", MALE, "zh-CN",
+                "Mandarin Chinese"),
+    VoiceChoice("zh-CN-XiaoxiaoNeural", "Xiaoxiao", FEMALE, "zh-CN",
+                "Mandarin Chinese"),
+    VoiceChoice("ru-RU-DmitryNeural", "Dmitry", MALE, "ru-RU", "Russian"),
+    VoiceChoice("ru-RU-SvetlanaNeural", "Svetlana", FEMALE, "ru-RU", "Russian"),
+    VoiceChoice("nl-NL-MaartenNeural", "Maarten", MALE, "nl-NL", "Dutch"),
+    VoiceChoice("nl-NL-ColetteNeural", "Colette", FEMALE, "nl-NL", "Dutch"),
+    VoiceChoice("pl-PL-MarekNeural", "Marek", MALE, "pl-PL", "Polish"),
+    VoiceChoice("pl-PL-ZofiaNeural", "Zofia", FEMALE, "pl-PL", "Polish"),
+    VoiceChoice("hi-IN-MadhurNeural", "Madhur", MALE, "hi-IN", "Hindi"),
+    VoiceChoice("hi-IN-SwaraNeural", "Swara", FEMALE, "hi-IN", "Hindi"),
 )
 
 FEATURED = tuple(choice for choice in CURATED if choice.featured)
@@ -113,7 +145,8 @@ FEMALE_NAMES = {
     "Evelyn", "Fiona", "HiuMaan", "HiuGaai", "Kalpana", "Katja", "Luna",
     "Mia", "Molly", "Nabanita", "Niamh", "Olivia", "Phoebe", "Seraphina",
     "Shruti", "Swara", "Tania", "Xiaoxiao", "Xiaoyi", "Yan", "Yunxi",
-    "Zari", "Zofia",
+    "Zari", "Zofia", "Denise", "Elvira", "Katja", "Elsa", "Francisca",
+    "Nanami", "SunHi", "Emel", "Leah", "Sylvie", "Amala", "Aria",
 }
 MALE_NAMES = {
     "Andrew", "Brian", "Christopher", "Connor", "Duncan", "Eric", "Guy",
@@ -123,6 +156,8 @@ MALE_NAMES = {
     "Gerard", "Harry", "Jacob", "Jamal", "Jan", "Kai", "Killian", "Liam",
     "Mads", "Mateo", "Nestor", "Nicolas", "Noah", "Ravi", "Rizwan", "Sander",
     "Sven", "Thomas", "Tobias", "Tom", "Ulrich", "Victor", "Wilson",
+    "Alvaro", "Jorge", "Conrad", "Diego", "Antonio", "Keita", "InJoon",
+    "Yunxi", "Dmitry", "Maarten", "Marek", "Ahmet", "Madhur", "Antoine",
 }
 
 
@@ -185,10 +220,11 @@ def merge_choices(names: list[str] | tuple[str, ...] | None = None) -> list[Voic
     """
     seen: set[str] = set()
     merged: list[VoiceChoice] = []
+    # Curated highlights (including the multilingual picks) are always
+    # available, even offline before the Microsoft catalogue is fetched.
     for choice in CURATED:
-        if not names or choice.short in names:
-            merged.append(choice)
-            seen.add(choice.short)
+        merged.append(choice)
+        seen.add(choice.short)
     extras: list[VoiceChoice] = []
     for short in names or ():
         short = (short or "").strip()

@@ -30,6 +30,7 @@ from typing import Any, Callable
 
 from . import audio_io, library
 from .effects import has_effects, process_file
+from .voice_lab import describe_effects
 from .engines import EngineError, get_engine
 from .preferences import PREFERENCES_FILE, Preferences
 from .project import Project
@@ -546,7 +547,8 @@ def render_text(project: Project, text: str, out: Path | str | None = None,
         try:
             path = Path(process_file(path, effect, settings))
         except Exception as exc:
-            raise EngineError(f"effect {effect!r} failed: {exc}") from exc
+            what = f"effect {effect!r}" if effect not in ("", "none") else "voice lab"
+            raise EngineError(f"{what} failed: {exc}") from exc
         audio_io.validate_audio(path)
 
     info = audio_io.validate_audio(path)
@@ -563,6 +565,7 @@ def render_text(project: Project, text: str, out: Path | str | None = None,
         "elapsed": elapsed,
         "engine": engine.name,
         "effects": effect if applied_effects else "none",
+        "lab": describe_effects(settings),
         "adapt_notes": list(adapt_notes),
     }
     report("done", meta=meta)

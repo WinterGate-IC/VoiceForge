@@ -100,6 +100,17 @@ PARAMS: dict[str, ParamSpec] = {
         "High-shelf boost or cut in dB, -16 to +16. Air and presence above "
         "zero, muffled and dark below.", -16, 16,
     ),
+    "presence": ParamSpec(
+        "presence", "int", 0, ("edge", "clone"),
+        "Presence / clarity bell around 3.5 kHz in dB, -12 to +12. Positive "
+        "values push consonants and diction forward; negative values sit the "
+        "voice back in the mix.", -12, 12,
+    ),
+    "air": ParamSpec(
+        "air", "int", 0, ("edge", "clone"),
+        "Air / brilliance shelf above 8 kHz in dB, -12 to +12. Adds sheen and "
+        "breath detail on top of the treble control.", -12, 12,
+    ),
     "punch": ParamSpec(
         "punch", "int", 0, ("edge", "clone"),
         "Compression amount, 0-100. Evens out dynamics and pushes the voice "
@@ -130,15 +141,31 @@ PARAMS: dict[str, ParamSpec] = {
         "Room reverb amount, 0-1. Small rooms sit near 0.1; cathedrals near "
         "0.5.", 0.0, 1.0,
     ),
+    "reverb_size": ParamSpec(
+        "reverb_size", "int", 50, ("edge", "clone"),
+        "Reverb room size, 0-100. 0 is a tight vocal booth, 50 a medium room, "
+        "100 a vast cathedral. Shapes the reverb when Reverb is above zero.",
+        0, 100,
+    ),
     "chorus": ParamSpec(
         "chorus", "float", 0.0, ("edge", "clone"),
         "Chorus / doubled-voice amount, 0-1. Thickens and detunes slightly.",
         0.0, 1.0,
     ),
+    "warmth": ParamSpec(
+        "warmth", "float", 0.0, ("edge", "clone"),
+        "Tube / tape harmonic warmth, 0-1. Adds even-order richness and glue "
+        "without the bite of the Drive control.", 0.0, 1.0,
+    ),
     "drive": ParamSpec(
         "drive", "float", 0.0, ("edge", "clone"),
         "Saturation, 0-1. Gentle warmth, then radio grit, then a wall of "
         "distortion.", 0.0, 1.0,
+    ),
+    "growl": ParamSpec(
+        "growl", "float", 0.0, ("edge", "clone"),
+        "Vocal growl / throat grit, 0-1. A low subharmonic rasp for monsters, "
+        "villains and possessed radios.", 0.0, 1.0,
     ),
     "ring": ParamSpec(
         "ring", "float", 0.0, ("edge", "clone"),
@@ -178,6 +205,21 @@ PARAMS: dict[str, ParamSpec] = {
         "Bit-crush amount, 0-12. 0 is clean; 4 is gritty; 12 is a broken "
         "digital signal.", 0, 12,
     ),
+    "gate": ParamSpec(
+        "gate", "int", 0, ("edge", "clone"),
+        "Noise gate strength, 0-100. Quiet tails and room noise are faded "
+        "gently down; 0 leaves everything open.", 0, 100,
+    ),
+    "deess": ParamSpec(
+        "deess", "float", 0.0, ("edge", "clone"),
+        "De-esser amount, 0-1. Dynamically tames harsh 's' and 'sh' "
+        "sibilance around 5 kHz without dulling the whole voice.", 0.0, 1.0,
+    ),
+    "hiss": ParamSpec(
+        "hiss", "int", 0, ("edge", "clone"),
+        "Tape / room hiss bed, 0-100. Adds a faint high noise floor for "
+        "vintage radio, cassette and old-recording character.", 0, 100,
+    ),
     "reference": ParamSpec(
         "reference", "str", "", ("clone",),
         "Name of a voice folder under voices/ to clone from.",
@@ -211,11 +253,12 @@ PARAMS: dict[str, ParamSpec] = {
 # The voice-lab knobs: post-processing that runs on top of the effect chain.
 # Kept together so the dialog, the seeder and the renderer share one list.
 ADVANCED_PARAMS: tuple[str, ...] = (
-    "bass", "treble", "punch", "width",
-    "echo_ms", "echo_feedback", "echo_mix", "reverb",
-    "chorus", "drive", "ring", "ring_rate",
+    "bass", "treble", "presence", "air", "punch", "width",
+    "echo_ms", "echo_feedback", "echo_mix", "reverb", "reverb_size", "chorus",
+    "warmth", "drive", "growl", "ring", "ring_rate",
     "tremolo", "tremolo_rate", "vibrato", "vibrato_rate",
     "flutter", "crush",
+    "gate", "deess", "hiss",
 )
 
 

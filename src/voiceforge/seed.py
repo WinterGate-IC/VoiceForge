@@ -72,6 +72,24 @@ DEFAULT_VOICES: tuple[DefaultVoice, ...] = (
     DefaultVoice(
         "alien-signal", "alien", "en-US-AriaNeural",
         "Default - unstable ring-modulated transmission from elsewhere."),
+    DefaultVoice(
+        "podcast-host", "podcast", "en-US-BrianMultilingualNeural",
+        "Default - close, clear podcast host with presence and gentle de-essing."),
+    DefaultVoice(
+        "audiobook-narrator", "audiobook", "en-GB-SoniaNeural",
+        "Default - warm, clear audiobook narrator with soft room tone."),
+    DefaultVoice(
+        "news-anchor", "news-anchor", "en-US-GuyNeural",
+        "Default - crisp, authoritative news anchor."),
+    DefaultVoice(
+        "asmr-whisper", "asmr", "en-US-AvaMultilingualNeural",
+        "Default - airy, intimate ASMR whisper."),
+    DefaultVoice(
+        "midnight-villain", "villain", "en-US-ChristopherNeural",
+        "Default - low, smooth villain with throaty growl and warmth."),
+    DefaultVoice(
+        "radio-drama-host", "radio-drama", "en-US-AndrewMultilingualNeural",
+        "Default - vintage radio-drama host with tube warmth and faint hiss."),
 )
 
 

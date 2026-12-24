@@ -36,7 +36,7 @@ from . import env as vf_env
 from . import themes
 
 APP_NAME = "VoiceForge"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 CONFIG_NAME = "install.json"
 PAYLOAD_NAME = "payload.zip"
 RUNTIME_DIR = "runtime"
