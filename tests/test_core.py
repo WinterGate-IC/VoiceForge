@@ -116,6 +116,27 @@ class TestHistory(unittest.TestCase):
         self.assertEqual(clone.current, h.current)
         self.assertEqual(clone.cursor, h.cursor)
 
+    def test_clear_keeps_current_state_and_discards_undo_steps(self):
+        h = History()
+        s = h.current
+        s["rate"] = "+15%"
+        h.record("rate", "+0%", "+15%", "set rate", s)
+        s = h.current
+        s["pitch"] = "-12Hz"
+        h.record("pitch", "+0Hz", "-12Hz", "set pitch", s)
+        h.undo()
+        h.clear()
+        self.assertEqual(h.length, 1)
+        self.assertEqual(h.cursor, 0)
+        self.assertEqual(h.current["rate"], "+15%")
+        self.assertEqual(h.current["pitch"], "+0Hz")  # undone change stays undone
+        self.assertFalse(h.can_undo)
+        self.assertFalse(h.can_redo)
+        with self.assertRaises(ValueError):
+            h.undo()
+        h.clear(keep_current=False)
+        self.assertEqual(h.current, defaults())
+
 
 class TestProject(unittest.TestCase):
     def setUp(self):
@@ -139,6 +160,20 @@ class TestProject(unittest.TestCase):
         with self.assertRaises(ParamError):
             p.set_many(["rate=+10%", "pitch=nonsense"])
         self.assertEqual(p.settings["rate"], defaults()["rate"])
+
+    def test_clear_history_keeps_settings_and_persists(self):
+        p = Project(self.root)
+        p.set_many(["rate=+10%", "pitch=-20Hz"])
+        self.assertTrue(p.history.can_undo)
+        p.clear_history()
+        self.assertFalse(p.history.can_undo)
+        self.assertEqual(p.history.length, 1)
+        self.assertEqual(p.settings["rate"], "+10%")
+        reloaded = Project.load(self.root)
+        self.assertEqual(reloaded.settings["rate"], "+10%")
+        self.assertEqual(reloaded.settings["pitch"], "-20Hz")
+        self.assertFalse(reloaded.history.can_undo)
+        self.assertEqual(reloaded.history.length, 1)
 
     def test_apply_settings_is_one_undo_step(self):
         p = Project(self.root)

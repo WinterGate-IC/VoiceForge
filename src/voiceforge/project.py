@@ -140,3 +140,8 @@ class Project:
     def reset_all(self) -> None:
         self.history = History([defaults()], [], 0)
         self.save()
+
+    def clear_history(self, keep_current: bool = True) -> None:
+        """Clear undo/redo history; keep current settings by default."""
+        self.history.clear(keep_current=keep_current)
+        self.save()

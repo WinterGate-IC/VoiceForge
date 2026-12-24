@@ -28,6 +28,8 @@ SCRIPT = textwrap.dedent(r"""
     from voiceforge.settings import ADVANCED_PARAMS
     blocks = app.build()
     assert blocks is not None
+    cleared = app.do_clear_history()
+    assert cleared and len(cleared) > 0
     vals = app._slider_values(0, 0, 0, "none", 1.0, 0.75, 50, 0.85, 5.0,
                               "en-US-AndrewMultilingualNeural",
                               lab={"presence": 4, "warmth": 0.3, "deess": 0.25,

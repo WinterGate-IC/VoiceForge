@@ -257,7 +257,7 @@ class TestLibraryDuplicateAndClonePath(unittest.TestCase):
         found = engine.reference_path("cloned")
         self.assertIsNotNone(found)
         self.assertEqual(found.parent.name, "cloned")
-        self.assertEqual(found.parent.parent, custom)
+        self.assertEqual(found.resolve().parent.parent, custom.resolve())
 
     def test_duplicate_without_sample_stays_designed(self):
         library.create(self.root, "plain", {"rate": "+1%"})

@@ -1266,6 +1266,7 @@ class MainWindow(QMainWindow):
             ("Undo 5", lambda: self._undo(5)),
             ("Undo all", self._undo_all),
             ("Redo", lambda: self._redo(1)),
+            ("Clear history", self._clear_history),
             ("Reset to defaults", self._reset),
         ):
             b = QPushButton(label)
@@ -2666,6 +2667,25 @@ class MainWindow(QMainWindow):
             value = project.history.undo_param(name)
             project.save()
             self._after_history(f"Reverted {name} to {value}.")
+
+        self._guard(action)
+
+    def _clear_history(self) -> None:
+        def action() -> None:
+            project = self._project()
+            if project.history.length <= 1:
+                self.hist_status.setText("History is already empty.")
+                return
+            answer = QMessageBox.question(
+                self, "Clear history",
+                "Clear all undo/redo history?\n\nYour current settings are kept as "
+                "the new starting point. This cannot be undone.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            project.clear_history()
+            self._after_history("History cleared. Current settings kept as the new starting point.")
 
         self._guard(action)
 

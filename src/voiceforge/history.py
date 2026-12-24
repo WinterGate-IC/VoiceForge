@@ -80,6 +80,18 @@ class History:
         self._changes.append(Change(param, old, new, label, _now()))
         self._cursor = len(self._states) - 1
 
+    def clear(self, keep_current: bool = True) -> None:
+        """Discard every undo/redo snapshot.
+
+        With keep_current=True (the default) the present settings are kept and
+        become the new snapshot 0, so clearing history never changes how the
+        voice sounds. Pass keep_current=False to also restore defaults.
+        """
+        snapshot = self.current if keep_current else defaults()
+        self._states = [dict(snapshot)]
+        self._changes = []
+        self._cursor = 0
+
     def undo(self, steps: int = 1) -> int:
         if steps <= 0:
             raise ValueError("steps must be positive")

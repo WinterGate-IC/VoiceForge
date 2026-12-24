@@ -166,6 +166,18 @@ class TestNativeVoiceLabDepth(unittest.TestCase):
                          [self.window.preset_combo.itemText(i)
                           for i in range(self.window.preset_combo.count())])
 
+    def test_clear_history_button_keeps_current_settings(self):
+        project = self.window._project()
+        project.set_many(["rate=+11%"])
+        self.window._refresh_history()
+        self.assertTrue(project.history.can_undo)
+        self.window._clear_history()
+        project = Project.load(self.root)
+        self.assertFalse(project.history.can_undo)
+        self.assertEqual(project.history.length, 1)
+        self.assertEqual(project.settings["rate"], "+11%")
+        self.assertIn("History cleared", self.window.hist_status.text())
+
     def test_voice_picker_can_filter_by_language(self):
         dialog = desktop.VoicePickerDialog(
             "", list(desktop.FALLBACK_VOICES), self.window)
@@ -262,6 +274,18 @@ class TestVoiceLabCLI(unittest.TestCase):
         self.assertEqual(settings["air"], -2)
         self.assertAlmostEqual(float(settings["warmth"]), 0.35)
         self.assertEqual(settings["reverb_size"], 84)
+
+    def test_history_clear_keeps_current_settings(self):
+        code, _ = self._run(["set", "rate=+12%"])
+        self.assertEqual(code, 0)
+        self.assertTrue(Project.load(self.root).history.can_undo)
+        code, text = self._run(["history", "--clear"])
+        self.assertEqual(code, 0)
+        self.assertIn("history cleared", text.lower())
+        project = Project.load(self.root)
+        self.assertEqual(project.settings["rate"], "+12%")
+        self.assertFalse(project.history.can_undo)
+        self.assertEqual(project.history.length, 1)
 
     def test_voice_duplicate_cli(self):
         code, _ = self._run(["voice", "create", "cli-voice", "--notes", "source voice"])

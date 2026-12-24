@@ -421,6 +421,11 @@ def do_revert_param(name):
     return _after(f"Reverted **{name}** to `{value}`.")
 
 
+def do_clear_history():
+    _project().clear_history()
+    return _after("History cleared. Current settings kept as the new starting point.")
+
+
 def do_reset():
     _project().reset_all()
     return _after("All settings reset to defaults.")
@@ -580,7 +585,8 @@ def build() -> gr.Blocks:
 
             with gr.Tab("History & Undo"):
                 gr.Markdown("Every change is a snapshot. Undo one step, undo everything, "
-                            "or revert a single knob without touching the rest.")
+                            "revert a single knob without touching the rest, or clear the "
+                            "history while keeping your current settings.")
                 hist_table = gr.Dataframe(
                     headers=["#", "now", "change", "from", "to", "when"],
                     value=hist_rows(), interactive=False, wrap=True)
@@ -590,6 +596,7 @@ def build() -> gr.Blocks:
                     undo5 = gr.Button("Undo 5")
                     undoall = gr.Button("Undo all")
                     redo1 = gr.Button("Redo")
+                    clear_hist_btn = gr.Button("Clear history")
                     reset_btn = gr.Button("Reset to defaults", variant="stop")
 
                 with gr.Row():
@@ -646,6 +653,7 @@ def build() -> gr.Blocks:
         undo5.click(lambda: do_undo(5), outputs=hist_outputs)
         undoall.click(do_undo_all, outputs=hist_outputs)
         redo1.click(lambda: do_redo(1), outputs=hist_outputs)
+        clear_hist_btn.click(do_clear_history, outputs=hist_outputs)
         reset_btn.click(do_reset, outputs=hist_outputs)
         revert_btn.click(do_revert_param, inputs=[param], outputs=hist_outputs)
         jump_btn.click(do_jump, inputs=[jump_to], outputs=hist_outputs)

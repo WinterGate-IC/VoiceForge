@@ -86,6 +86,14 @@ def cmd_get(args: argparse.Namespace, project: Project) -> int:
 
 
 def cmd_history(args: argparse.Namespace, project: Project) -> int:
+    if getattr(args, "clear", False):
+        project.clear_history()
+        if args.json:
+            print(json.dumps({"cleared": True, "settings": project.settings,
+                              "history": project.history.describe()}, indent=2))
+        else:
+            print("history cleared (current settings kept as the new starting point)")
+        return 0
     rows = project.history.describe()
     if args.json:
         print(json.dumps(rows, indent=2))
@@ -476,6 +484,8 @@ def build_parser(registry: extensions.Registry | None = None) -> argparse.Argume
 
     s = add("history", cmd_history, "list every change and where you are")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--clear", action="store_true",
+                   help="clear all undo/redo history, keeping current settings")
 
     s = add("undo", cmd_undo, "step back one change, N changes, or to a snapshot")
     s.add_argument("--steps", type=int, default=1)

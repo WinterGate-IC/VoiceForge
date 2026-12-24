@@ -128,7 +128,8 @@ you can rewrite on Script without losing your place on Speak.</p>
 <h2>History &amp; Undo</h2>
 <p>Every settings change is an undo step. Open <b>History &amp; Undo</b> to
 jump back to any snapshot, or revert a single parameter without losing the
-rest of your work.</p>
+rest of your work. Use <b>Clear history</b> to discard every old snapshot
+while keeping your current settings as the new starting point.</p>
 """,
     ),
     Guide(
